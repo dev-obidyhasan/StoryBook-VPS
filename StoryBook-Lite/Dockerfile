@@ -2,7 +2,7 @@
 FROM node:22-alpine AS dependencies
 WORKDIR /app
 COPY package*.json ./
-RUN --mount=type=cache,target=/root/.npm npm ci
+RUN --mount=type=cache,target=/root/.npm,sharing=locked npm ci
 
 FROM node:22-alpine AS builder
 WORKDIR /app

@@ -4,7 +4,7 @@ WORKDIR /app
 COPY package*.json ./
 COPY prisma ./prisma
 COPY scripts ./scripts
-RUN --mount=type=cache,target=/root/.npm npm ci
+RUN --mount=type=cache,target=/root/.npm,sharing=locked npm ci
 
 FROM dependencies AS builder
 COPY tsconfig.json ./
@@ -21,7 +21,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends dumb-init ca-ce
 COPY package*.json ./
 COPY prisma ./prisma
 COPY scripts ./scripts
-RUN --mount=type=cache,target=/root/.npm npm ci --omit=dev --ignore-scripts \
+RUN --mount=type=cache,target=/root/.npm,sharing=locked npm ci --omit=dev --ignore-scripts \
   && npm rebuild bcrypt sharp @napi-rs/canvas \
   && npm cache clean --force
 COPY --from=builder --chown=nodejs:nodejs /app/dist ./dist
