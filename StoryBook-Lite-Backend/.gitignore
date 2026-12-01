@@ -1,0 +1,25 @@
+node_modules/
+dist/
+dist-workers/
+.env
+.env.local
+storage/uploads/*
+storage/generated/*
+storage/characters/*
+storage/pdfs/*
+storage/temp/*
+!storage/.gitkeep
+!storage/uploads/.gitkeep
+!storage/generated/.gitkeep
+!storage/characters/.gitkeep
+!storage/pdfs/.gitkeep
+!storage/templates/.gitkeep
+!storage/temp/.gitkeep
+*.js.map
+prisma/migrations/
+
+# Bengali font files — MUST be committed so they are available on Vercel production
+# (Vercel serverless has no persistent disk; fonts must ship with the deployment)
+# assets/fonts/*.ttf  <-- do NOT ignore these
+
+.vercel

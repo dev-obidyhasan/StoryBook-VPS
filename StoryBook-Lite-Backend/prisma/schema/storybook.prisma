@@ -1,0 +1,113 @@
+// ─── Enums ───────────────────────────────────────────────────────
+
+enum UserRole {
+  SUPER_ADMIN
+  PRODUCTION_ADMIN
+  VIEWER
+}
+
+enum TemplateStatus {
+  DRAFT
+  PUBLISHED
+}
+
+enum DimensionUnit {
+  MM
+  INCH
+}
+
+// ─── Models ──────────────────────────────────────────────────────
+
+model User {
+  id                  String    @id @default(uuid())
+  email               String    @unique
+  passwordHash        String    @map("password_hash")
+  role                UserRole  @default(PRODUCTION_ADMIN)
+  isActive            Boolean   @default(true) @map("is_active")
+  failedLoginAttempts Int       @default(0) @map("failed_login_attempts")
+  lockedUntil         DateTime? @map("locked_until")
+  createdAt           DateTime  @default(now()) @map("created_at")
+  updatedAt           DateTime  @updatedAt @map("updated_at")
+
+  auditLogs AuditLog[]
+
+  @@map("users")
+}
+
+model BookTemplate {
+  id         String         @id @default(uuid())
+  name       String
+  slug       String         @unique
+  coverImage String?        @map("cover_image")
+  width      Float
+  height     Float
+  unit       DimensionUnit  @default(INCH)
+  totalPages Int            @map("total_pages")
+  status     TemplateStatus @default(DRAFT)
+  createdAt  DateTime       @default(now()) @map("created_at")
+  updatedAt  DateTime       @updatedAt @map("updated_at")
+
+  pages  TemplatePage[]
+  orders Order[]
+
+  @@map("book_templates")
+}
+
+model TemplatePage {
+  id         String       @id @default(uuid())
+  templateId String       @map("template_id")
+  template   BookTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  pageNumber Int          @map("page_number")
+  storyText  String?      @map("story_text")
+  createdAt  DateTime     @default(now()) @map("created_at")
+  updatedAt  DateTime     @updatedAt @map("updated_at")
+
+  @@unique([templateId, pageNumber])
+  @@map("template_pages")
+}
+
+model Order {
+  id           String       @id @default(uuid())
+  customerName String       @map("customer_name")
+  templateId   String       @map("template_id")
+  template     BookTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  enhancement  Json?
+  createdAt    DateTime     @default(now()) @map("created_at")
+
+  @@map("orders")
+}
+
+model ImageEnhancementPreset {
+  id          String   @id @default(uuid())
+  name        String
+  settings    Json
+  isSystem    Boolean  @default(false) @map("is_system")
+  createdById String?  @map("created_by_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@map("image_enhancement_presets")
+}
+
+model SystemSettings {
+  id        String   @id @default(uuid())
+  key       String   @unique
+  value     String
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("system_settings")
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  userId     String   @map("user_id")
+  user       User     @relation(fields: [userId], references: [id])
+  action     String
+  entityType String   @map("entity_type")
+  entityId   String?  @map("entity_id")
+  metadata   Json?
+  ipAddress  String?  @map("ip_address")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@map("audit_logs")
+}

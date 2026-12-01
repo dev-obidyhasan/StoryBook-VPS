@@ -19,9 +19,9 @@ jobs:
       - name: Validate SHA
         env: { RELEASE_SHA: "${{ inputs.release_sha }}" }
         run: '[[ "$RELEASE_SHA" =~ ^[0-9a-fA-F]{40}$ ]]'
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with: { ref: "${{ inputs.release_sha }}" }
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm

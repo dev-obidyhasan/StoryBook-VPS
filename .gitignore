@@ -1,5 +1,8 @@
 .env
+.env.pre-deploy
+.deployed-release
 backups/
 data/
+StoryBook-Lite-Backend/storage/
 *.dump
 *.sql.gz
