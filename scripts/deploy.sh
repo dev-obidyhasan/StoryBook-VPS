@@ -20,6 +20,14 @@ if [[ -n "$(git status --porcelain)" ]]; then
 fi
 
 previous_sha="$(git rev-parse HEAD)"
+rollback_sha="$previous_sha"
+# A no-op redeploy of the current SHA must not erase the last useful rollback.
+if [[ "$previous_sha" == "$sha" && -f "$RELEASE_FILE" ]]; then
+  recorded_previous="$(sed -n 's/^PREVIOUS_SHA=\([0-9a-f]\{40\}\)$/\1/p' "$RELEASE_FILE" | tail -n 1)"
+  if [[ "$recorded_previous" =~ ^[0-9a-f]{40}$ && "$recorded_previous" != "$sha" ]]; then
+    rollback_sha="$recorded_previous"
+  fi
+fi
 git fetch --all --tags --prune
 git cat-file -e "${sha}^{commit}" 2>/dev/null || { printf 'Commit not found: %s\n' "$sha" >&2; exit 1; }
 git checkout --detach "$sha"
@@ -55,9 +63,9 @@ wait_for_http "http://127.0.0.1:${frontend_port}/login" Frontend
 cat >"$RELEASE_FILE" <<EOF
 DEPLOYED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 RELEASE_SHA=$sha
-PREVIOUS_SHA=$previous_sha
+PREVIOUS_SHA=$rollback_sha
 EOF
 chmod 600 "$RELEASE_FILE"
 docker compose --env-file "$ENV_FILE" -p storybook -f compose.yaml ps
 printf 'StoryBook deployment healthy: %s\n' "$sha"
-printf 'Rollback: cd %s && bash scripts/deploy-production.sh %s\n' "$APP_DIR" "$previous_sha"
+printf 'Rollback: cd %s && bash scripts/deploy-production.sh %s\n' "$APP_DIR" "$rollback_sha"
