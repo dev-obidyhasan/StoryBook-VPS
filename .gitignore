@@ -1,0 +1,5 @@
+.env
+backups/
+data/
+*.dump
+*.sql.gz

@@ -1,0 +1,129 @@
+name: storybook
+
+services:
+  postgres:
+    image: postgres:16.6-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - storybook_postgres_data:/var/lib/postgresql/data
+    networks: [database]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    stop_grace_period: 60s
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+  migrate:
+    image: storybook-migrate:${IMAGE_TAG:-local}
+    build:
+      context: ./StoryBook-Lite-Backend
+      target: dependencies
+    restart: "no"
+    environment:
+      DATABASE_URL: ${DATABASE_URL}
+    command: ["npx", "prisma", "migrate", "deploy"]
+    depends_on:
+      postgres: { condition: service_healthy }
+    networks: [database]
+
+  import-data:
+    image: storybook-migrate:${IMAGE_TAG:-local}
+    build:
+      context: ./StoryBook-Lite-Backend
+      target: dependencies
+    profiles: [tools]
+    restart: "no"
+    environment:
+      DATABASE_URL: ${DATABASE_URL}
+      IMPORT_DATA_DIR: /data
+      IMPORT_DRY_RUN: ${IMPORT_DRY_RUN:-false}
+    command: ["npx", "tsx", "scripts/import-json-data.ts"]
+    volumes:
+      - ./data:/data:ro
+    depends_on:
+      postgres: { condition: service_healthy }
+    networks: [database]
+
+  backend:
+    image: storybook-backend:${IMAGE_TAG:-local}
+    build:
+      context: ./StoryBook-Lite-Backend
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 5000
+      PUBLIC_API_URL: ${PUBLIC_API_URL}
+      DATABASE_URL: ${DATABASE_URL}
+      FRONTEND_URL: ${FRONTEND_URL}
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-24h}
+      REFRESH_TOKEN_SECRET: ${REFRESH_TOKEN_SECRET}
+      REFRESH_TOKEN_EXPIRES_IN: ${REFRESH_TOKEN_EXPIRES_IN:-7d}
+      STORAGE_ADAPTER: ${STORAGE_ADAPTER:-local}
+      LOCAL_STORAGE_PATH: /app/storage
+      PDF_OUTPUT_PATH: /app/storage/pdfs
+      TEMP_STORAGE_PATH: /app/storage/temp
+      MAX_UPLOAD_SIZE_MB: ${MAX_UPLOAD_SIZE_MB:-10}
+      MIN_IMAGE_WIDTH: ${MIN_IMAGE_WIDTH:-512}
+      MIN_IMAGE_HEIGHT: ${MIN_IMAGE_HEIGHT:-512}
+      RATE_LIMIT_WINDOW_MS: ${RATE_LIMIT_WINDOW_MS:-60000}
+      RATE_LIMIT_MAX_REQUESTS: ${RATE_LIMIT_MAX_REQUESTS:-100}
+      AUTH_RATE_LIMIT_MAX: ${AUTH_RATE_LIMIT_MAX:-20}
+      PDF_RETENTION_DAYS: ${PDF_RETENTION_DAYS:-30}
+      SIGNED_URL_EXPIRY_SECONDS: ${SIGNED_URL_EXPIRY_SECONDS:-3600}
+      CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME:-}
+      CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY:-}
+      CLOUDINARY_API_SECRET: ${CLOUDINARY_API_SECRET:-}
+    volumes:
+      - storybook_media:/app/storage
+    ports:
+      - "127.0.0.1:${BACKEND_HOST_PORT:-5100}:5000"
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    networks: [edge, database]
+    stop_grace_period: 30s
+    logging:
+      driver: json-file
+      options: { max-size: "20m", max-file: "5" }
+
+  frontend:
+    image: storybook-frontend:${IMAGE_TAG:-local}
+    build:
+      context: ./StoryBook-Lite
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL}
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL}
+    ports:
+      - "127.0.0.1:${FRONTEND_HOST_PORT:-3100}:3000"
+    depends_on:
+      backend: { condition: service_healthy }
+    networks: [edge]
+    stop_grace_period: 30s
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+networks:
+  edge:
+    name: storybook_edge
+  database:
+    name: storybook_database
+    internal: true
+
+volumes:
+  storybook_postgres_data:
+    name: storybook_postgres_data
+  storybook_media:
+    name: storybook_media

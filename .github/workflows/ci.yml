@@ -1,0 +1,30 @@
+name: StoryBook CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            StoryBook-Lite/package-lock.json
+            StoryBook-Lite-Backend/package-lock.json
+      - name: Build frontend
+        working-directory: StoryBook-Lite
+        env:
+          NEXT_PUBLIC_API_URL: https://storybook.banizzo.cloud/api/v1
+        run: npm ci && npm run build
+      - name: Validate and build backend
+        working-directory: StoryBook-Lite-Backend
+        env:
+          DATABASE_URL: postgresql://ci:ci@127.0.0.1:5432/ci
+        run: npm ci && npx prisma validate && npm run build
