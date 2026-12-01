@@ -36,10 +36,21 @@ frontend_port="${frontend_port:-3100}"; backend_port="${backend_port:-5100}"
 docker compose --env-file "$ENV_FILE" -p storybook -f compose.yaml config --quiet
 docker compose --env-file "$ENV_FILE" -p storybook -f compose.yaml build --pull frontend backend migrate
 docker compose --env-file "$ENV_FILE" -p storybook -f compose.yaml up -d --remove-orphans
-curl --fail --silent --show-error --retry 18 --retry-delay 5 --retry-all-errors \
-  "http://127.0.0.1:${backend_port}/api/health/ready" >/dev/null
-curl --fail --silent --show-error --retry 18 --retry-delay 5 --retry-all-errors \
-  "http://127.0.0.1:${frontend_port}/login" >/dev/null
+wait_for_http() {
+  local url="$1" label="$2"
+  for attempt in $(seq 1 18); do
+    if curl --fail --silent "$url" >/dev/null 2>&1; then
+      printf '%s health check passed.\n' "$label"
+      return 0
+    fi
+    printf 'Waiting for %s (%s/18)...\n' "$label" "$attempt"
+    sleep 5
+  done
+  printf '%s health check failed: %s\n' "$label" "$url" >&2
+  return 1
+}
+wait_for_http "http://127.0.0.1:${backend_port}/api/health/ready" Backend
+wait_for_http "http://127.0.0.1:${frontend_port}/login" Frontend
 
 cat >"$RELEASE_FILE" <<EOF
 DEPLOYED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
