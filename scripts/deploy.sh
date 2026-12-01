@@ -36,8 +36,10 @@ frontend_port="${frontend_port:-3100}"; backend_port="${backend_port:-5100}"
 docker compose --env-file "$ENV_FILE" -p storybook -f compose.yaml config --quiet
 docker compose --env-file "$ENV_FILE" -p storybook -f compose.yaml build --pull frontend backend migrate
 docker compose --env-file "$ENV_FILE" -p storybook -f compose.yaml up -d --remove-orphans
-curl --fail --silent --show-error --retry 18 --retry-delay 5 "http://127.0.0.1:${backend_port}/api/health/ready" >/dev/null
-curl --fail --silent --show-error --retry 18 --retry-delay 5 "http://127.0.0.1:${frontend_port}/login" >/dev/null
+curl --fail --silent --show-error --retry 18 --retry-delay 5 --retry-all-errors \
+  "http://127.0.0.1:${backend_port}/api/health/ready" >/dev/null
+curl --fail --silent --show-error --retry 18 --retry-delay 5 --retry-all-errors \
+  "http://127.0.0.1:${frontend_port}/login" >/dev/null
 
 cat >"$RELEASE_FILE" <<EOF
 DEPLOYED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
