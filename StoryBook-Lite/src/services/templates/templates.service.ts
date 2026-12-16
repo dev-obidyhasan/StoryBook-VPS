@@ -78,6 +78,7 @@ export const templatesService = {
   generatePDF: async (
     templateId: string,
     formData: FormData,
+    signal?: AbortSignal,
   ): Promise<Blob> => {
     // The backend returns the PDF as base64-encoded JSON (not a raw binary
     // stream) so download-manager browser extensions (e.g. IDM) cannot
@@ -92,6 +93,7 @@ export const templatesService = {
           Authorization: `Bearer ${localStorage.getItem("accessToken")}`,
           Accept: "application/json",
         },
+        signal,
       },
     );
 

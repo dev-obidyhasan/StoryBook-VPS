@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { ArrowLeft, Save, Loader2, CheckCircle2, Download, AlertCircle, Maximize, Layers } from "lucide-react";
 import { toast } from "sonner";
@@ -35,6 +35,11 @@ export function TemplateDetailPage({ templateId }: { templateId: string }) {
   // User Generation State
   const [pageImages, setPageImages] = useState<Record<number, File>>({});
   const [isGenerating, setIsGenerating] = useState(false);
+  const generationAbortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    return () => generationAbortRef.current?.abort();
+  }, []);
 
   useEffect(() => {
     setIsLoading(true);
@@ -162,13 +167,15 @@ export function TemplateDetailPage({ templateId }: { templateId: string }) {
     }
 
     setIsGenerating(true);
+    const controller = new AbortController();
+    generationAbortRef.current = controller;
     try {
       const formData = new FormData();
       Object.entries(pageImages).forEach(([pageNumber, file]) => {
         formData.append(`page_${pageNumber}`, file);
       });
 
-      const blob = await templatesService.generatePDF(templateId, formData);
+      const blob = await templatesService.generatePDF(templateId, formData, controller.signal);
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -182,8 +189,12 @@ export function TemplateDetailPage({ templateId }: { templateId: string }) {
       // Cleanup files
       setPageImages({});
     } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") return;
       toast.error(err instanceof Error ? err.message : "PDF Generation failed.");
     } finally {
+      if (generationAbortRef.current === controller) {
+        generationAbortRef.current = null;
+      }
       setIsGenerating(false);
     }
   };

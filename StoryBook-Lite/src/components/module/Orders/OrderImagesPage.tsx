@@ -57,6 +57,11 @@ export function OrderImagesPage({ orderId }: { orderId: string }) {
 
   // Bulk Upload State
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const generationAbortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    return () => generationAbortRef.current?.abort();
+  }, []);
 
   useEffect(() => {
     setIsLoading(true);
@@ -177,6 +182,8 @@ export function OrderImagesPage({ orderId }: { orderId: string }) {
     }
 
     setIsGenerating(true);
+    const controller = new AbortController();
+    generationAbortRef.current = controller;
     try {
       // Upload one page at a time.
       //
@@ -205,6 +212,8 @@ export function OrderImagesPage({ orderId }: { orderId: string }) {
           orderId,
           Number(pageNumber),
           file,
+          undefined,
+          controller.signal,
         );
       }
 
@@ -221,6 +230,7 @@ export function OrderImagesPage({ orderId }: { orderId: string }) {
       const { blob } = await ordersService.generateOrderPDF(
         orderId,
         enhancementPayload,
+        controller.signal,
       );
       toast.dismiss("pdf-upload");
       const url = URL.createObjectURL(blob);
@@ -234,11 +244,15 @@ export function OrderImagesPage({ orderId }: { orderId: string }) {
 
       toast.success("PDF generated successfully!");
     } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") return;
       toast.dismiss("pdf-upload");
       toast.error(
         err instanceof Error ? err.message : "PDF Generation failed.",
       );
     } finally {
+      if (generationAbortRef.current === controller) {
+        generationAbortRef.current = null;
+      }
       setIsGenerating(false);
     }
   };

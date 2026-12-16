@@ -95,6 +95,7 @@ export const ordersService = {
     pageNumber: number,
     file: File,
     onUploadProgress?: (percent: number) => void,
+    signal?: AbortSignal,
   ): Promise<void> => {
     const fileToUpload = await prepareFileForUpload(file);
     const formData = new FormData();
@@ -106,6 +107,7 @@ export const ordersService = {
         method: "POST",
         body: formData,
         onUploadProgress,
+        signal,
         headers: {
           Authorization: `Bearer ${tokenStore.get()}`,
         },
@@ -130,6 +132,7 @@ export const ordersService = {
   generateOrderPDF: async (
     orderId: string,
     enhancement?: unknown,
+    signal?: AbortSignal,
   ): Promise<{ blob: Blob; enhancementApplied: boolean }> => {
     // Also routed through XMLHttpRequest so extension-patched window.fetch
     // cannot break the PDF generation request.
@@ -141,6 +144,7 @@ export const ordersService = {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({ enhancement: enhancement ?? null }),
+      signal,
     });
 
     if (!response.ok) {

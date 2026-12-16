@@ -36,10 +36,19 @@ export function xhrFetch(
   input: string,
   options: XhrFetchOptions = {},
 ): Promise<Response> {
-  const { headers: rawHeaders, method = 'GET', body, onUploadProgress } = options;
+  const { headers: rawHeaders, method = 'GET', body, onUploadProgress, signal } = options;
 
   return new Promise<Response>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
+    const abort = () => {
+      xhr.abort();
+      reject(new DOMException('The request was aborted.', 'AbortError'));
+    };
+    if (signal?.aborted) {
+      abort();
+      return;
+    }
+    signal?.addEventListener('abort', abort, { once: true });
     xhr.open(method, input, true);
 
     // Apply custom headers (Authorization, Content-Type, Accept, ...)
@@ -65,6 +74,7 @@ export function xhrFetch(
     }
 
     xhr.onload = () => {
+      signal?.removeEventListener('abort', abort);
       const response = new Response(xhr.response, {
         status: xhr.status,
         statusText: xhr.statusText,
@@ -74,11 +84,15 @@ export function xhrFetch(
     };
 
     xhr.onerror = () => {
+      signal?.removeEventListener('abort', abort);
       // Mirror the native fetch error so callers can distinguish network errors.
       reject(new TypeError('Failed to fetch'));
     };
 
-    xhr.ontimeout = () => reject(new TypeError('Network request failed (timeout).'));
+    xhr.ontimeout = () => {
+      signal?.removeEventListener('abort', abort);
+      reject(new TypeError('Network request failed (timeout).'));
+    };
 
     xhr.send(body as XMLHttpRequestBodyInit | null);
   });

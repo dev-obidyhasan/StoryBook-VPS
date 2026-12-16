@@ -293,7 +293,19 @@ export function PrintEnhancementPanel({ value, onChange, previewFile }: Props) {
     },
   );
   const [preview, setPreview] = useState<string | null>(null);
+  const [originalPreviewUrl, setOriginalPreviewUrl] = useState<string | null>(null);
   const previewBusy = useRef(false);
+
+  useEffect(() => {
+    if (!previewFile) {
+      setOriginalPreviewUrl(null);
+      return;
+    }
+
+    const url = URL.createObjectURL(previewFile);
+    setOriginalPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [previewFile]);
 
   // ── Custom presets loaded from the API ───────────────────────────
   const [customPresets, setCustomPresets] = useState<EnhancementPresetDTO[]>([]);
@@ -552,7 +564,7 @@ export function PrintEnhancementPanel({ value, onChange, previewFile }: Props) {
           <figure>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src={URL.createObjectURL(previewFile)}
+              src={originalPreviewUrl ?? undefined}
               alt="Original preview"
               className="aspect-video w-full object-cover rounded-lg"
             />

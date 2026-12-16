@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { UploadCloud, X, User, ImageIcon, AlertCircle, CheckCircle2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -16,8 +16,15 @@ const MAX_SIZE_MB = 10;
 
 export function PhotoUpload({ value, onChange, error }: PhotoUploadProps) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const previewUrlRef = useRef<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
+    };
+  }, []);
 
   const handleFile = useCallback(
     (file: File) => {
@@ -27,7 +34,9 @@ export function PhotoUpload({ value, onChange, error }: PhotoUploadProps) {
       if (file.size > MAX_SIZE_MB * 1024 * 1024) {
         return;
       }
+      if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
       const url = URL.createObjectURL(file);
+      previewUrlRef.current = url;
       setPreviewUrl(url);
       onChange(file);
     },
@@ -47,6 +56,8 @@ export function PhotoUpload({ value, onChange, error }: PhotoUploadProps) {
   const handleClear = (e: React.MouseEvent) => {
     e.stopPropagation();
     onChange(null);
+    if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
+    previewUrlRef.current = null;
     setPreviewUrl(null);
     if (inputRef.current) inputRef.current.value = "";
   };
